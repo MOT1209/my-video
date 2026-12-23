@@ -23,7 +23,8 @@ const ButtonForward: React.ForwardRefRenderFunction<
           : undefined,
       )}
       onClick={onClick}
-      disabled={disabled}
+      disabled={disabled || loading}
+      aria-busy={loading || undefined}
     >
       {loading && (
         <>

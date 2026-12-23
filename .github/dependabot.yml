@@ -35,3 +35,9 @@ updates:
       interval: weekly
       day: monday
     open-pull-requests-limit: 3
+    groups:
+      # init and analyze must move together: codeql.yml pins one shared SHA,
+      # and updating only one half makes CodeQL Analysis fail (#35/#36).
+      codeql:
+        patterns:
+          - "github/codeql-action/*"
