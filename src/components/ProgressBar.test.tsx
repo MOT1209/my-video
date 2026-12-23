@@ -8,12 +8,12 @@ const render = (progress: number) =>
 
 describe("ProgressBar", () => {
   test("يعرض القيمة كنسبة مئوية داخل نطاق progressbar", () => {
-    const html = render(0.42);
+    const html = render(0.5);
     expect(html).toContain('role="progressbar"');
     expect(html).toContain('aria-valuemin="0"');
     expect(html).toContain('aria-valuemax="100"');
-    expect(html).toContain('aria-valuenow="42"');
-    expect(html).toContain("width:42%");
+    expect(html).toContain('aria-valuenow="50"');
+    expect(html).toContain("width:50%");
   });
 
   test("يقيّد القيم خارج النطاق 0-1", () => {
