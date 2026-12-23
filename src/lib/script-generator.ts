@@ -1,4 +1,4 @@
-import * as cheerio from "cheerio";
+import { parse, type DefaultTreeAdapterMap } from "parse5";
 import { z } from "zod";
 import { geminiGenerateUrl, geminiHeaders } from "./gemini";
 import { fetchPublicText, type LookupFn } from "./safe-fetch";
@@ -8,7 +8,7 @@ import { UserFacingError } from "./user-facing-error";
  * توليد سكربت من رابط/مقال — المرحلة 2 من الخطة:
  * ‏POST /api/script → { url|topic } → { hook, scenes } متوافق مع ShortScene.
  *
- * - الاستخراج: ‏fetch + cheerio (يعتمد الوسائل القوية: article/main ثم body،
+ * - الاستخراج: ‏fetch + parse5 (يعتمد الوسائل القوية: article/main ثم body،
  *   ويقشّط سكريبتات/أنماط/ترويسات/تذييلات).
  * - النموذج: Gemini عبر REST صريح (generateContent + رد JSON إجباري).
  *   المفاتيح على الخادم فقط (process.env) — لا تدخل حزمة العميل.
@@ -30,13 +30,58 @@ export const ScriptResponse = z
   .strict();
 export type ScriptResponse = z.infer<typeof ScriptResponse>;
 
+type HtmlNode = DefaultTreeAdapterMap["childNode"] | DefaultTreeAdapterMap["document"];
+type HtmlElement = DefaultTreeAdapterMap["element"];
+
+const SKIPPED_TAGS = new Set([
+  "script",
+  "style",
+  "noscript",
+  "nav",
+  "header",
+  "footer",
+  "aside",
+  "form",
+  "iframe",
+]);
+
+function isElement(node: HtmlNode): node is HtmlElement {
+  return "tagName" in node;
+}
+
+function findFirst(node: HtmlNode, tagName: string): HtmlElement | null {
+  if (isElement(node) && node.tagName === tagName) return node;
+  if ("childNodes" in node) {
+    for (const child of node.childNodes) {
+      const found = findFirst(child, tagName);
+      if (found) return found;
+    }
+  }
+  return null;
+}
+
+function collectText(node: HtmlNode, parts: string[]): void {
+  if (node.nodeName === "#text" && "value" in node) {
+    parts.push(node.value);
+    return;
+  }
+  if (isElement(node) && SKIPPED_TAGS.has(node.tagName)) return;
+  if ("childNodes" in node) {
+    for (const child of node.childNodes) collectText(child, parts);
+  }
+}
+
 /** يستخرج نصاً مجرداً من صفحة HTML — يعرض أفضله في article/main. */
 export function extractArticleText(html: string, maxChars = MAX_ARTICLE_CHARS): string {
-  const $ = cheerio.load(html);
-  $("script, style, noscript, nav, header, footer, aside, form, iframe")
-    .remove();
-  const preferred = $("article").text() || $("main").text() || $("body").text();
-  const cleaned = preferred.replace(/\s+/g, " ").trim();
+  const document = parse(html);
+  const preferred =
+    findFirst(document, "article") ??
+    findFirst(document, "main") ??
+    findFirst(document, "body") ??
+    document;
+  const parts: string[] = [];
+  collectText(preferred, parts);
+  const cleaned = parts.join(" ").replace(/\s+/g, " ").trim();
   if (!cleaned) {
     throw new UserFacingError("لم يتم العثور على نص مقروء في الصفحة.");
   }
