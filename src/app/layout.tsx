@@ -31,7 +31,7 @@ export default function RootLayout({
   children: ReactNode;
 }) {
   const page = (
-    <html lang="ar">
+    <html lang="ar" dir="rtl">
       <body className="bg-background text-foreground">
         {clerkEnabled ? <ClerkProvider>{children}</ClerkProvider> : children}
       </body>
